@@ -102,6 +102,7 @@ from cylc.flow.task_message import FAIL_MESSAGE_PREFIX
 from cylc.flow.task_outputs import (
     TASK_OUTPUT_FAILED,
     TASK_OUTPUT_STARTED,
+    TASK_OUTPUT_SUBMIT_FAILED,
     TASK_OUTPUT_SUBMITTED,
     TASK_OUTPUT_SUCCEEDED,
 )
@@ -726,10 +727,7 @@ class TaskJobManager:
             itask.state.kill_failed = True
         elif itask.state(TASK_STATUS_SUBMITTED):
             self.task_events_mgr.process_message(
-                itask,
-                CRITICAL,
-                self.task_events_mgr.EVENT_SUBMIT_FAILED,
-                ctx.timestamp,
+                itask, CRITICAL, TASK_OUTPUT_SUBMIT_FAILED, ctx.timestamp
             )
         elif itask.state(TASK_STATUS_RUNNING):
             self.task_events_mgr.process_message(
@@ -927,7 +925,7 @@ class TaskJobManager:
             self.task_events_mgr.process_message(
                 itask,
                 log_lvl,
-                self.task_events_mgr.EVENT_SUBMIT_FAILED,
+                TASK_OUTPUT_SUBMIT_FAILED,
                 flag=flag,
                 job_poll_ctx=jp_ctx,
             )
@@ -936,7 +934,7 @@ class TaskJobManager:
             self.task_events_mgr.process_message(
                 itask,
                 log_lvl,
-                TASK_STATUS_SUBMITTED,
+                TASK_OUTPUT_SUBMITTED,
                 flag=flag,
                 job_poll_ctx=jp_ctx,
             )
@@ -1169,8 +1167,8 @@ class TaskJobManager:
                 itask, DEBUG, TASK_OUTPUT_SUBMITTED, ctx.timestamp)
         else:
             self.task_events_mgr.process_message(
-                itask, CRITICAL, self.task_events_mgr.EVENT_SUBMIT_FAILED,
-                ctx.timestamp)
+                itask, CRITICAL, TASK_OUTPUT_SUBMIT_FAILED, ctx.timestamp
+            )
 
     def _prep_submit_task_job(
         self,
@@ -1373,7 +1371,8 @@ class TaskJobManager:
             }
         )
         self.task_events_mgr.process_message(
-            itask, CRITICAL, self.task_events_mgr.EVENT_SUBMIT_FAILED)
+            itask, CRITICAL, TASK_OUTPUT_SUBMIT_FAILED
+        )
 
     def _prep_submit_task_job_impl(self, itask, rtconfig):
         """Helper for self._prep_submit_task_job."""

@@ -50,7 +50,6 @@ from cylc.flow.id import (
 )
 from cylc.flow.network.log_stream_handler import ProtobufStreamHandler
 from cylc.flow.scheduler import Scheduler
-from cylc.flow.task_events_mgr import TaskEventsManager
 from cylc.flow.task_outputs import (
     TASK_OUTPUT_FAILED,
     TASK_OUTPUT_STARTED,
@@ -152,7 +151,7 @@ async def mod_harness(mod_flow, mod_scheduler, mod_start):
         }
     }
     id_: str = mod_flow(flow_def)
-    schd: 'Scheduler' = mod_scheduler(id_)
+    schd: Scheduler = mod_scheduler(id_)
     async with mod_start(schd):
         await schd.update_data_structure()
         data = schd.data_store_mgr.data[schd.data_store_mgr.workflow_id]
@@ -176,7 +175,7 @@ async def edgeharness(mod_flow, mod_scheduler, mod_start):
         }
     }
     id_: str = mod_flow(flow_def)
-    schd: 'Scheduler' = mod_scheduler(id_)
+    schd: Scheduler = mod_scheduler(id_)
     async with mod_start(schd):
         await schd.update_data_structure()
         data = schd.data_store_mgr.data[schd.data_store_mgr.workflow_id]
@@ -207,7 +206,7 @@ async def xharness(mod_flow, mod_scheduler, mod_start):
         }
     }
     id_: str = mod_flow(flow_def)
-    schd: 'Scheduler' = mod_scheduler(id_)
+    schd: Scheduler = mod_scheduler(id_)
     async with mod_start(schd):
         await schd.update_data_structure()
         data = schd.data_store_mgr.data[schd.data_store_mgr.workflow_id]
@@ -863,7 +862,7 @@ async def test_delta_task_outputs(one: 'Scheduler', start):
         # satisfy the submitted & started outputs
         # (note started implies submitted)
         one.task_events_mgr.process_message(
-            itask, 'INFO', TaskEventsManager.EVENT_STARTED
+            itask, 'INFO', TASK_OUTPUT_STARTED
         )
 
         # the delta should be populated with the newly satisfied outputs
@@ -883,7 +882,7 @@ async def test_delta_task_outputs(one: 'Scheduler', start):
 
         # satisfy the succeeded output
         one.task_events_mgr.process_message(
-            itask, 'INFO', TaskEventsManager.EVENT_SUCCEEDED
+            itask, 'INFO', TASK_OUTPUT_SUCCEEDED
         )
 
         # the delta should be populated with ALL satisfied outputs

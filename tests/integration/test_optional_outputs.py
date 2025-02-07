@@ -38,10 +38,9 @@ from cylc.flow.cycling.iso8601 import ISO8601Point
 from cylc.flow.exceptions import WorkflowConfigError
 from cylc.flow.id import TaskTokens, Tokens
 from cylc.flow.network.resolvers import TaskMsg
-from cylc.flow.task_events_mgr import (
-    TaskEventsManager,
-)
 from cylc.flow.task_outputs import (
+    TASK_OUTPUT_FAILED,
+    TASK_OUTPUT_SUBMIT_FAILED,
     TASK_OUTPUTS,
     TASK_OUTPUT_EXPIRED,
     TASK_OUTPUT_FINISHED,
@@ -196,7 +195,7 @@ async def test_expire_orthogonality(flow, scheduler, start):
             },
         },
     })
-    schd: 'Scheduler' = scheduler(id_, paused_start=False)
+    schd: Scheduler = scheduler(id_, paused_start=False)
     async with start(schd):
         a_1 = schd.pool.get_task(IntegerPoint('1'), 'a')
 
@@ -216,7 +215,7 @@ async def test_expire_orthogonality(flow, scheduler, start):
                 Tokens('//1/a/01'),
                 '2000-01-01T00:00:00+00',
                 'INFO',
-                TaskEventsManager.EVENT_SUBMIT_FAILED
+                TASK_OUTPUT_SUBMIT_FAILED,
             ),
         )
         schd.process_queued_task_messages()
@@ -230,7 +229,7 @@ async def test_expire_orthogonality(flow, scheduler, start):
                 Tokens('//1/a/01'),
                 '2000-01-01T00:00:00+00',
                 'INFO',
-                TaskEventsManager.EVENT_FAILED,
+                TASK_OUTPUT_FAILED,
             ),
         )
         schd.process_queued_task_messages()
@@ -244,7 +243,7 @@ async def test_expire_orthogonality(flow, scheduler, start):
                 Tokens('//1/a/01'),
                 '2000-01-01T00:00:00+00',
                 'INFO',
-                TaskEventsManager.EVENT_EXPIRED,
+                TASK_OUTPUT_EXPIRED,
             ),
         )
         schd.process_queued_task_messages()
