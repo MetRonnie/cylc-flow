@@ -50,7 +50,6 @@ from typing import (
     Sequence,
     Set,
     Union,
-    cast,
 )
 
 from cylc.flow import (
@@ -463,7 +462,7 @@ def get_event_handler_data(task_cfg, workflow_cfg):
     return handler_data
 
 
-class TaskEventsManager():
+class TaskEventsManager:
     """Task events manager.
 
     This class does the following:
@@ -757,7 +756,7 @@ class TaskEventsManager():
         if submit_num is None:
             submit_num = itask.submit_num
         if isinstance(severity, int):
-            severity = cast('str', getLevelName(severity))
+            severity = getLevelName(severity)
         lseverity = str(severity).lower()
 
         # Any message represents activity.
@@ -1253,7 +1252,7 @@ class TaskEventsManager():
             # Include relevant directories, all levels needed
             path = Path(os.sep, id_key.tokens.relative_id, '**')
             includes.update(
-                (str(p) for p in [path, *path.parents][:-1])
+                str(p) for p in [path, *path.parents][:-1]
             )
         cmd += ["--include=%s" % (include) for include in sorted(includes)]
         cmd.append("--exclude=/**")  # exclude everything else

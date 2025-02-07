@@ -491,7 +491,7 @@ class TaskProxy:
             and self.state.xtriggers_all_satisfied()
         )
 
-    def set_summary_time(self, event_key, time_str=None):
+    def set_summary_time(self, event_key: str, time_str: str | None = None):
         """Set an event time in self.summary
 
         Set values of both event_key + "_time" and event_key + "_time_string".

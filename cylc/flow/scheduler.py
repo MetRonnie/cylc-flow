@@ -227,7 +227,7 @@ class Scheduler:
     workflow: str
     owner: str
     host: str
-    id: str  # noqa: A003 (instance attr not local)
+    id: str  # noqa: A003, RUF100 (instance attr not local)
     uuid_str: str
     is_restart: bool
     bad_hosts: Set[str]

@@ -147,7 +147,7 @@ async def mod_example_flow(
     where the test does not mutate the state of the scheduler or task pool.
     """
     id_ = mod_flow(EXAMPLE_FLOW_CFG)
-    schd: 'Scheduler' = mod_scheduler(id_, paused_start=True)
+    schd: Scheduler = mod_scheduler(id_, paused_start=True)
     async with mod_run(schd, level=logging.DEBUG):
         yield schd
 
@@ -168,7 +168,7 @@ async def example_flow(
     # set up caplog and do schd.install()/.initialise()/.configure() instead
     caplog.set_level(logging.INFO, CYLC_LOG)
     id_ = flow(EXAMPLE_FLOW_CFG)
-    schd: 'Scheduler' = scheduler(id_)
+    schd: Scheduler = scheduler(id_)
     async with start(schd, level=logging.DEBUG):
         yield schd
 
@@ -183,7 +183,7 @@ async def mod_example_flow_2(
     where the test does not mutate the state of the scheduler or task pool.
     """
     id_ = mod_flow(EXAMPLE_FLOW_2_CFG)
-    schd: 'Scheduler' = mod_scheduler(id_, paused_start=True)
+    schd: Scheduler = mod_scheduler(id_, paused_start=True)
     async with mod_run(schd):
         yield schd
 
@@ -447,7 +447,7 @@ async def test_reload_stopcp(
             }
         }
     }
-    schd: 'Scheduler' = scheduler(flow(cfg))
+    schd: Scheduler = scheduler(flow(cfg))
     async with start(schd):
         assert str(schd.pool.stop_point) == '2020'
         await commands.run_cmd(commands.reload_workflow(schd))
@@ -960,7 +960,7 @@ async def test_set_failed_complete(
 
         db_outputs = db_select(
             schd, True, 'task_outputs', 'outputs',
-            **{'name': 'one'}
+            name='one'
         )
         assert (
             sorted(loads((db_outputs[0])[0])) == [
@@ -1644,7 +1644,7 @@ async def mod_blah(
         }
     }
     id_ = mod_flow(config)
-    schd: 'Scheduler' = mod_scheduler(id_, paused_start=True)
+    schd: Scheduler = mod_scheduler(id_, paused_start=True)
     async with mod_run(schd):
         yield schd
 
@@ -1712,7 +1712,7 @@ async def test_remove_by_expire_trigger(
 
     id_ = _get_id("succeeded or expired")
     validate(id_)
-    schd: 'Scheduler' = scheduler(id_, paused_start=False)
+    schd: Scheduler = scheduler(id_, paused_start=False)
 
     async with start(schd, level=logging.DEBUG) as log:
         # it should start up with 1/a
@@ -1773,7 +1773,7 @@ async def test_set_future_flow(flow, scheduler, start, log_filter):
             },
         },
     })
-    schd: 'Scheduler' = scheduler(id_)
+    schd: Scheduler = scheduler(id_)
     async with start(schd, level=logging.DEBUG):
         assert schd.pool.get_task(IntegerPoint("1"), "b") is not None, (
             '1/b should be spawned on startup'
