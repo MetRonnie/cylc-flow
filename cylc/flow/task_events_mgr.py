@@ -28,12 +28,12 @@ This module provides logic to:
 
 from contextlib import suppress
 from enum import Enum
+import logging
 from logging import (
     DEBUG,
     INFO,
     getLevelName,
 )
-import logging
 import os
 from pathlib import Path
 import shlex
@@ -67,6 +67,7 @@ from cylc.flow.hostuserutil import (
     get_user,
     is_remote_platform,
 )
+from cylc.flow.job_runner_mgr import JobPollContext
 from cylc.flow.parsec.config import ItemNotFoundError
 from cylc.flow.pathutil import (
     get_remote_workflow_run_job_dir,
@@ -699,7 +700,8 @@ class TaskEventsManager:
         event_time: Optional[str] = None,
         flag: str = FLAG_INTERNAL,
         submit_num: Optional[int] = None,
-        forced: bool = False
+        forced: bool = False,
+        job_poll_ctx: 'JobPollContext | None' = None
     ) -> bool:
         """Parse a task message and update task state.
 
@@ -739,6 +741,9 @@ class TaskEventsManager:
                 If not specified, use latest submit number.
             forced:
                 If this message is due to manual completion or not (cylc set)
+            job_poll_ctx:
+                If this message is due to polling, include the job poll context
+                for its timestamps.
 
         Return:
             False: in normal circumstances.
@@ -753,6 +758,8 @@ class TaskEventsManager:
         # Log messages
         if event_time is None:
             event_time = get_current_time_string()
+        if job_poll_ctx is None:
+            job_poll_ctx = JobPollContext(None)
         if submit_num is None:
             submit_num = itask.submit_num
         if isinstance(severity, int):
@@ -801,8 +808,14 @@ class TaskEventsManager:
             # (whether by forced set, or missed message).
             LOG.info(f"[{itask}] setting implied output: {implied}")
             self.process_message(
-                itask, INFO, implied, event_time,
-                self.FLAG_INTERNAL, submit_num, forced
+                itask,
+                INFO,
+                implied,
+                event_time,
+                self.FLAG_INTERNAL,
+                submit_num,
+                forced,
+                job_poll_ctx,
             )
 
         if message == self.EVENT_STARTED:
@@ -811,11 +824,15 @@ class TaskEventsManager:
             ):
                 # Already running.
                 return True
-            self._process_message_started(itask, event_time, forced)
+            self._process_message_started(
+                itask, (job_poll_ctx.time_run or event_time), forced
+            )
             self.spawn_children(itask, TASK_OUTPUT_STARTED, forced)
 
         elif message == self.EVENT_SUCCEEDED:
-            self._process_message_succeeded(itask, event_time, forced)
+            self._process_message_succeeded(
+                itask, (job_poll_ctx.time_run_exit or event_time), forced
+            )
             self.spawn_children(itask, TASK_OUTPUT_SUCCEEDED, forced)
 
         elif message == self.EVENT_EXPIRED:
@@ -840,7 +857,7 @@ class TaskEventsManager:
                     msg = run_signal
             if self._process_message_failed(
                 itask,
-                event_time,
+                (job_poll_ctx.time_run_exit or event_time),
                 msg,
                 forced,
                 full_message=message,
@@ -855,7 +872,7 @@ class TaskEventsManager:
                 # Already submit-failed
                 return True
             if forced or self._process_message_submit_failed(
-                itask, event_time
+                itask, (job_poll_ctx.time_submit_exit or event_time)
             ):
                 self.spawn_children(itask, TASK_OUTPUT_SUBMIT_FAILED, forced)
 
@@ -868,7 +885,9 @@ class TaskEventsManager:
             if not forced:
                 # `cylc set --out submitted` only spawns children; it doesn't
                 # affect task state or anything else.
-                self._process_message_submitted(itask, event_time)
+                self._process_message_submitted(
+                    itask, (job_poll_ctx.time_submit_exit or event_time)
+                )
             self.spawn_children(itask, TASK_OUTPUT_SUBMITTED, forced)
 
         elif run_signal is not None and task_output == VACATION_MESSAGE_PREFIX:
