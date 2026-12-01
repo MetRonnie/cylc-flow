@@ -27,7 +27,6 @@ from queue import (
     Empty,
     Queue,
 )
-from shlex import quote
 import signal
 from subprocess import (
     DEVNULL,
@@ -939,7 +938,7 @@ class Scheduler:
         missing_orphan_platform_names: set[str] = set()
 
         # active tasks removed by restart which *can* and *should* be killed
-        orphans_to_kill: 'list[TaskProxy]' = []
+        orphans_to_kill: list[TaskProxy] = []
 
         for (
             cycle,
@@ -1011,7 +1010,7 @@ class Scheduler:
 
     def handle_graph_change(
         self,
-        cause: Literal['reload'] | Literal['restart'],
+        cause: Literal['reload', 'restart'],
         orphan_itasks: 'Iterable[TaskProxy]',
         added_tasks: 'Collection[str] | None' = None,
     ) -> None:
@@ -1533,7 +1532,7 @@ class Scheduler:
             submission).
 
         """
-        pre_prep_tasks: Set['TaskProxy'] = set()
+        pre_prep_tasks: set[TaskProxy] = set()
         if (
             not self.stop_mode
             and self.auto_restart_time is None
@@ -1785,7 +1784,7 @@ class Scheduler:
     async def workflow_auto_restart(self, max_retries: int = 3) -> bool:
         """Attempt to restart the workflow assuming it has already stopped."""
         cmd = [
-            'cylc', 'play', quote(self.workflow),
+            'cylc', 'play', shlex.quote(self.workflow),
             *verbosity_to_opts(cylc.flow.flags.verbosity)
         ]
         if self.options.abort_if_any_task_fails:

@@ -23,14 +23,14 @@ See also:
 
 """
 
+from collections import deque
 from contextlib import suppress
 from enum import Enum
 import errno
-from collections import deque
 import os
-import shlex
 from pathlib import Path
 import re
+import shlex
 import shutil
 from subprocess import (
     PIPE,
@@ -40,23 +40,23 @@ from subprocess import (
 from typing import (
     Callable,
     Dict,
+    NoReturn,
     Optional,
     Tuple,
-    Union,
-    NoReturn,
     Type,
+    Union,
 )
 
 from cylc.flow import LOG
 from cylc.flow.async_util import make_async
 from cylc.flow.cfgspec.glbl_cfg import glbl_cfg
 from cylc.flow.exceptions import (
-    SchedulerAlive,
     CylcError,
+    FileRemovalError,
     InputError,
+    SchedulerAlive,
     ServiceFileError,
     WorkflowFilesError,
-    FileRemovalError,
 )
 from cylc.flow.hostuserutil import (
     get_user,
@@ -65,9 +65,9 @@ from cylc.flow.hostuserutil import (
 from cylc.flow.pathutil import (
     SYMLINKABLE_LOCATIONS,
     expand_path,
+    get_alt_workflow_run_dir,
     get_cylc_run_dir,
     get_workflow_run_dir,
-    get_alt_workflow_run_dir,
     make_localhost_symlinks,
 )
 from cylc.flow.unicode_rules import WorkflowNameValidator
@@ -101,7 +101,7 @@ class KeyOwner(Enum):
     CLIENT = "client"
 
 
-class KeyInfo():  # noqa: SIM119 (not really relevant here)
+class KeyInfo:
     """Represents a server or client key file, which can be private or public.
 
     Attributes:
@@ -112,8 +112,6 @@ class KeyInfo():  # noqa: SIM119 (not really relevant here)
                          for this key object.
         full_key_path:   The absolute path, including filename,
                          for this key object.
-
-
     """
 
     def __init__(
@@ -398,6 +396,7 @@ def _is_process_running(
 
     Examples:
         >>> import psutil; proc = psutil.Process()
+        >>> import shlex
 
         # check a process that is running (i.e. this one)
         >>> _is_process_running(
@@ -570,8 +569,10 @@ def dump_contact_file(id_, data):
     # a shared file system e.g. via NFS, it will be immediately visible
     # from by a process on other hosts after the current process returns.
     with open(get_contact_file_path(id_), "wb") as handle:
-        for key, value in sorted(data.items()):
-            handle.write(("%s=%s\n" % (key, value)).encode())
+        handle.writelines(
+            (f"{key}={value}\n").encode()
+            for key, value in sorted(data.items())
+        )
         os.fsync(handle.fileno())
     dir_fileno = os.open(get_workflow_srv_dir(id_), os.O_DIRECTORY)
     os.fsync(dir_fileno)
