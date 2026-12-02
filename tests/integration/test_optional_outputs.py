@@ -196,7 +196,7 @@ async def test_expire_orthogonality(flow, scheduler, start):
             },
         },
     })
-    schd: 'Scheduler' = scheduler(id_, paused_start=False)
+    schd: Scheduler = scheduler(id_, paused_start=False)
     async with start(schd):
         a_1 = schd.pool.get_task(IntegerPoint('1'), 'a')
 
@@ -370,7 +370,7 @@ async def test_clock_expire_partially_satisfied_task(
             },
         },
     })
-    schd = scheduler(id_)
+    schd: Scheduler = scheduler(id_)
     async with start(schd):
         # satisfy one of the prerequisites
         a = schd.pool.get_task(ISO8601Point('20000101T0000Z'), 'a')

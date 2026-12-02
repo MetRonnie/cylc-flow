@@ -961,8 +961,7 @@ async def test_set_failed_complete(
             contains=f'[{one}] removed from the n=0 window: completed')
 
         db_outputs = db_select(
-            schd, True, 'task_outputs', 'outputs',
-            name='one'
+            schd, True, 'task_outputs', 'outputs', name='one'
         )
         assert (
             sorted(loads((db_outputs[0])[0])) == [
@@ -1489,7 +1488,7 @@ async def test_compute_runahead(
         point = ISO8601Point
 
     id_ = flow(config)
-    schd = scheduler(id_)
+    schd: Scheduler = scheduler(id_)
     async with start(schd):
         schd.pool.compute_runahead(force=True)
         assert int(str(schd.pool.runahead_limit_point)) == 4
@@ -1625,7 +1624,7 @@ async def test_runahead_future_trigger(
 @pytest.fixture(scope='module')
 async def mod_blah(
     mod_flow: Callable, mod_scheduler: Callable, mod_run: Callable
-) -> 'Scheduler':
+):
     """Return a scheduler for interrogating its task pool.
 
     This is module-scoped so faster than example_flow, but should only be used
@@ -2108,7 +2107,6 @@ async def test_clock_expire_with_sequential_xtriggers(
     scheduler,
     run,
     complete,
-    log_filter,
 ):
     """Clock expire should play nicely with sequential xtriggers.
 
@@ -2135,18 +2133,15 @@ async def test_clock_expire_with_sequential_xtriggers(
             },
         },
     })
-    schd = scheduler(id_, paused_start=False)
+    schd: Scheduler = scheduler(id_, paused_start=False)
     async with run(schd):
         # each cycle should expire and spawn in turn
-        await complete(schd, '2005/a')
         for cycle in range(2000, 2006):
-            assert log_filter(regex=rf'{cycle}/a:waiting.*expired')
+            await complete(schd, f"{cycle}/a:expired", timeout=2)
 
         # * the next instance should have been spawned
         # * it should be the only task in the pool
-        assert {
-            itask.tokens.relative_id for itask in schd.pool.get_tasks()
-        } == {'2006/a'}
+        assert schd.pool.get_task_ids() == {'2006/a'}
 
 
 async def test_downstream_complete_before_upstream(
@@ -2278,27 +2273,22 @@ async def test_start_tasks(
         # - 2050/bar waiting on its (unsatisfied) clock-trigger
         # - 2050/baz waiting on its (satisfied) clock-trigger
         # - no qux instances (not listed as a start-task)
-        itasks = schd.pool.get_tasks()
-        assert (
-            set(itask.identity for itask in itasks) == {
-                "2050/foo",
-                "2051/foo",
-                "2050/bar",
-                "2050/baz",
-            }
-        )
+        assert schd.pool.get_task_ids() == {
+            "2050/foo",
+            "2051/foo",
+            "2050/bar",
+            "2050/baz",
+        }
 
         await schd._main_loop()
 
         # It should submit 2050/foo, 2050/baz
         # It should not submit 2050/bar (waiting on clock trigger)
         # It should not submit 2051/foo (runahead limited)
-        assert (
-            set(itask.identity for itask in submitted_tasks) == {
-                "2050/foo",
-                "2050/baz",
-            }
-        )
+        assert {itask.identity for itask in submitted_tasks} == {
+            "2050/foo",
+            "2050/baz",
+        }
 
 
 async def test_add_new_flow_rows_on_spawn(
@@ -2427,9 +2417,6 @@ async def test_start_tasks_restart(flow, scheduler, start):
 
     """
     cfg = {
-        'scheduler': {
-            'UTC mode': True,
-        },
         'scheduling': {
             'initial cycle point': '20100101T0000Z',
             'final cycle point': '20200101T0000Z',
@@ -2453,35 +2440,27 @@ async def test_start_tasks_restart(flow, scheduler, start):
 
     # start
     async with start(one):
-        assert set(
-            str(itask) for itask in one.pool.get_tasks()
-        ) == set(
-            ["20150101T0000Z/foo:waiting(queued)"]
-        )
+        assert {str(itask) for itask in one.pool.get_tasks()} == {
+            "20150101T0000Z/foo:waiting(queued)"
+        }
 
     # restart: newly spawned tasks should ignore pre start-task dependencies.
-    one = scheduler(id_)
+    one: Scheduler = scheduler(id_)
     async with start(one):
         itasks = one.pool.get_tasks()
-        assert set(
-            str(itask) for itask in itasks
-        ) == set(
-            ["20150101T0000Z/foo:waiting(queued)"]
-        )
+        assert {str(itask) for itask in itasks} == {
+            "20150101T0000Z/foo:waiting(queued)"
+        }
 
         # set foo succeeded, to spawn bar and next foo
         foo = itasks[0]
-        one.pool.set_prereqs_and_outputs(
-            {foo.tokens}, [], [], [1]
-        )
+        one.pool.set_prereqs_and_outputs({foo.tokens}, [], [], [1])
 
         itasks = one.pool.get_tasks()
-        assert set(
-            str(itask) for itask in itasks
-        ) == set(
-            ["20150101T0000Z/bar:waiting(runahead)",
-             "20150101T1200Z/foo:waiting(runahead)"]
-        )
+        assert {str(itask) for itask in itasks} == {
+            "20150101T0000Z/bar:waiting(runahead)",
+            "20150101T1200Z/foo:waiting(runahead)",
+        }
 
         # next foo should ignore pre start-task dependencies
         next_foo = one.pool._get_task_by_id('20150101T1200Z/foo')
@@ -2521,33 +2500,31 @@ async def test_clock_expire_with_runahead(
             },
         },
     })
-    schd: Scheduler = scheduler(id_, paused_start=True)
-    async with start(schd):
+    schd: Scheduler = scheduler(id_, paused_start=False)
+    async with run(schd):
+        schd.pool.tasks_to_hold.update(
+            ('c', ISO8601Point(str(cycle))) for cycle in [2000, 2001]
+        )
         # Instances of "a" should expire out to the runahead limit.
-        # Expired tasks get removed from the pool, so check the log.
-        # 2001/a expires
-        await schd._main_loop()
-        assert log_filter(regex=r'2001/a:waiting.*expired')
-
-        # 2002/a expires
-        await schd._main_loop()
-        assert log_filter(regex=r'2002/a:waiting.*expired')
+        await complete(
+            schd,
+            *(f'{cycle}/a:expired' for cycle in [2000, 2001, 2002]),
+            timeout=5,
+        )
 
         # 2003/a is runahead limited and does not expire
         await schd._main_loop()
-        assert not log_filter(regex=r'2003/a:waiting.*expired')
+        assert not log_filter(regex=r'2003/a.*expired')
         a = schd.pool._get_task_by_id('2003/a')
         assert a.state.is_runahead
 
-        # remove 2001/c to extend the runahead limit by one cycle
-        schd.pool.remove(schd.pool._get_task_by_id('2001/c'))
-        await schd._main_loop()  # runahead moves on
-        await schd._main_loop()  # 2003/a can expire
-        assert log_filter(regex=r'2003/a:waiting.*expired')
+        # remove 2000/c to extend the runahead limit by one cycle
+        schd.pool.remove(schd.pool._get_task_by_id('2000/c'))
+        await complete(schd, '2003/a:expired', '2003/c', timeout=3)
 
         # but 2004/a does not
         await schd._main_loop()
-        assert not log_filter(regex=r'2004/a:waiting.*expired')
+        assert not log_filter(regex=r'2004/a.*expired')
         a = schd.pool._get_task_by_id('2004/a')
         assert a.state.is_runahead
 

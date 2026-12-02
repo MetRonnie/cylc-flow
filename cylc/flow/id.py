@@ -160,6 +160,8 @@ class Tokens(dict):
             id_ = ''
         else:
             id_ = self.id
+        if task_sel := self['task_sel']:
+            id_ = f'{id_}:{task_sel}'
         return f'<id: {id_}>'
 
     def __hash__(self):
@@ -188,8 +190,8 @@ class Tokens(dict):
             for key in self._KEYS
         )
 
-    @property # noqa A003 (not shadowing id built-in)
-    def id(self) -> str:  # noqa A003 (not shadowing id built-in)
+    @property
+    def id(self) -> str:  # noqa: A003, RUF100 (not shadowing id built-in)
         """The full ID these tokens represent.
 
         Examples:

@@ -17,7 +17,7 @@
 
 """Test validation of the [runtime][<namespace>][outputs] section."""
 
-from random import random
+import re
 
 import pytest
 
@@ -38,44 +38,32 @@ from cylc.flow.workflow_files import WorkflowFiles
 
 
 @pytest.mark.parametrize(
-    'outputs, valid',
+    'output, valid',
     [
-        pytest.param(
-            [
-                'foo',
-                'foo-bar',
-                'foo_bar',
-                '0foo0',
-                '123',
-            ],
-            True,
-            id='valid',
-        ),
-        pytest.param(
-            [
-                # special prefix
-                '_cylc',
-                # nasty chars
-                'foo bar',
-                'foo,bar',
-                'foo/bar',
-                'foo+bar',
-                # keywords
-                'required',
-                'optional',
-                'all',
-                # built-in qualifiers
-                'succeeded',
-                'succeed-all',
-                # alternative qualifiers
-                'succeed',
-            ],
-            False,
-            id='invalid',
-        ),
+        ('foo', True),
+        ('foo-bar', True),
+        ('foo_bar', True),
+        ('0foo0', True),
+        ('123', True),
+        # special prefix
+        ('_cylc', False),
+        # nasty chars
+        ('foo bar', False),
+        ('foo,bar', False),
+        ('foo/bar', False),
+        ('foo+bar', False),
+        # keywords
+        ('required', False),
+        ('optional', False),
+        ('all', False),
+        # built-in qualifiers
+        ('succeeded', False),
+        ('succeed-all', False),
+        # alternative qualifiers
+        ('succeed', False),
     ],
 )
-def test_outputs(outputs, valid, flow, validate):
+def test_outputs(output, valid, flow, validate):
     """It should validate task outputs.
 
     Outputs i.e. the keys of the [outputs] section.
@@ -87,8 +75,8 @@ def test_outputs(outputs, valid, flow, validate):
     "required" or "all".
     """
     # test that each output validates correctly
-    for output in outputs:
-        assert TaskOutputValidator.validate(output)[0] is valid
+    outcome, err_msg = TaskOutputValidator.validate(output)
+    assert outcome is valid
 
     # test that output validation is actually being performed
     id_ = flow({
@@ -97,10 +85,7 @@ def test_outputs(outputs, valid, flow, validate):
         },
         'runtime': {
             'foo': {
-                'outputs': {
-                    output: str(random())
-                    for output in outputs
-                }
+                'outputs': {output: 'x'}
             }
         },
     })
@@ -108,39 +93,27 @@ def test_outputs(outputs, valid, flow, validate):
     if valid:
         val()
     else:
-        with pytest.raises(WorkflowConfigError):
+        with pytest.raises(WorkflowConfigError, match=re.escape(err_msg)):
             val()
 
 
 @pytest.mark.parametrize(
-    'messages, valid',
+    'message, valid',
     [
-        pytest.param(
-            [
-                'foo bar baz',
-                'WARN:foo bar baz'
-            ],
-            True,
-            id='valid',
-        ),
-        pytest.param(
-            [
-                # special prefix
-                '_cylc',
-                # invalid colon usage
-                'foo bar: baz'
-                # built-in qualifiers
-                'succeeded',
-                'succeed-all',
-                # alternative qualifiers
-                'succeed',
-            ],
-            False,
-            id='invalid',
-        ),
+        ('foo bar baz', True),
+        ('WARN:foo bar baz', True),
+        # special prefix
+        ('_cylc', False),
+        # invalid colon usage
+        ('foo bar: baz', False),
+        # built-in qualifiers
+        ('succeeded', False),
+        ('succeed-all', False),
+        # alternative qualifiers
+        ('succeed', False),
     ],
 )
-def test_messages(messages, valid, flow, validate):
+def test_messages(message, valid, flow, validate):
     """It should validate task messages.
 
     Messages i.e. the values of the [outputs] section.
@@ -153,8 +126,8 @@ def test_messages(messages, valid, flow, validate):
     with too.
     """
     # test that each message validates correctly
-    for message in messages:
-        assert TaskMessageValidator.validate(message)[0] is valid
+    outcome, err_msg = TaskMessageValidator.validate(message)
+    assert outcome is valid
 
     # test that output validation is actually being performed
     id_ = flow({
@@ -163,10 +136,7 @@ def test_messages(messages, valid, flow, validate):
         },
         'runtime': {
             'foo': {
-                'outputs': {
-                    str(random())[2:]: message
-                    for message in messages
-                }
+                'outputs': {'x': message}
             }
         },
     })
@@ -174,7 +144,7 @@ def test_messages(messages, valid, flow, validate):
     if valid:
         val()
     else:
-        with pytest.raises(WorkflowConfigError):
+        with pytest.raises(WorkflowConfigError, match=re.escape(err_msg)):
             val()
 
 
