@@ -618,15 +618,12 @@ class TaskProxy:
             LOG.info(f'[{self}] external trigger force-satisfied: "{ext}"')
             self.state.external_triggers[ext] = True
 
-    def clock_expire(self) -> bool:
+    def should_clock_expire(self) -> bool:
         """Return True if clock expire time is up, else False."""
-        if (
-            self.expire_time is None  # expiry not configured
-            or self.state(TASK_STATUS_EXPIRED)  # already expired
-            or time() < self.expire_time  # not time yet
-        ):
-            return False
-        return True
+        return (
+            not self.state(TASK_STATUS_EXPIRED)  # not already expired
+            and self.expire_time is not None and time() >= self.expire_time
+        )
 
     def is_complete(self) -> bool:
         """Return True if complete or expired."""

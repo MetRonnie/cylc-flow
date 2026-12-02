@@ -48,6 +48,7 @@ from cylc.flow.scripts.show import (
     prereqs_and_outputs_query,
 )
 from cylc.flow.scripts.validate import ValidateOptions
+from cylc.flow.task_outputs import TASK_OUTPUT_SUCCEEDED
 from cylc.flow.task_state import (
     TASK_STATUS_SUBMITTED,
     TASK_STATUS_SUCCEEDED,
@@ -590,8 +591,8 @@ def reflog():
 
 async def _complete(
     schd: 'Scheduler',
-    *wait_tokens: Union[Tokens, str],
-    stop_mode=StopMode.AUTO,
+    *wait_tokens: Tokens | str,
+    stop_mode: StopMode = StopMode.AUTO,
     timeout: int = 60,
     allow_paused: bool = False,
 ) -> None:
@@ -604,7 +605,8 @@ async def _complete(
             If specified, this will wait for the tasks represented by these
             tokens to be marked as completed by the task pool. Can use
             relative task ids as strings (e.g. '1/a') rather than tokens for
-            convenience.
+            convenience. Can use :output selectors if the task's completion
+            depends on the specified output.
         stop_mode:
             If tokens_list is not provided, this will wait for the scheduler
             to be shutdown with the specified mode (default = AUTO, i.e.
@@ -628,26 +630,31 @@ async def _complete(
 
     """
     if schd.is_paused and not allow_paused:
-        raise Exception(
+        raise AssertionError(
             "You are waiting for a paused scheduler - if this is intended "
             "then use `complete(..., allow_paused=True)`"
         )
 
     start_time = time()
 
-    tokens_list: List[Tokens] = []
+    tokens_set: set[Tokens] = set()
     for tokens in wait_tokens:
         if isinstance(tokens, str):
             tokens = Tokens(tokens, relative=True)
-        tokens_list.append(tokens.task)
+        tokens = tokens.task
+        if not tokens['task_sel']:
+            tokens = tokens.duplicate(task_sel=TASK_OUTPUT_SUCCEEDED)
+        tokens_set.add(tokens)
 
     # capture task completion
     remove_if_complete = schd.pool.remove_if_complete
 
-    def _remove_if_complete(itask, output=None):
-        ret = remove_if_complete(itask)
-        if ret and itask.tokens.task in tokens_list:
-            tokens_list.remove(itask.tokens.task)
+    def _remove_if_complete(itask: 'TaskProxy', output: str | None = None):
+        ret = remove_if_complete(itask, output)
+        if ret:
+            tokens_set.discard(
+                itask.tokens.task.duplicate(task_sel=output),
+            )
         return ret
 
     # capture workflow shutdown request
@@ -661,17 +668,17 @@ async def _complete(
             return set_stop(mode)
         else:
             set_stop(mode)
-            raise Exception(f'Workflow bailed with stop mode = {mode}')
+            raise AssertionError(f'Workflow bailed with stop mode = {mode}')
 
     # determine the completion condition
     def done():
         if wait_tokens:
-            if not tokens_list:
+            if not tokens_set:
                 return True
             if not schd.contact_data:
                 raise AssertionError(
                     "Scheduler shut down before tasks completed: " +
-                    ", ".join(map(str, tokens_list))
+                    ", ".join(f"{t!r}" for t in sorted(tokens_set))
                 )
             return False
         # otherwise wait for the scheduler to shut down
@@ -688,7 +695,7 @@ async def _complete(
             if (time() - start_time) > timeout:
                 msg = "Timeout waiting for "
                 if wait_tokens:
-                    msg += ", ".join(map(str, tokens_list))
+                    msg += ", ".join(f"{t!r}" for t in sorted(tokens_set))
                 else:
                     msg += "workflow to shut down"
                 raise AssertionError(msg)

@@ -77,7 +77,7 @@ async def test_is_paused_after_stop(
         db_select: Fixture):
     """Test the paused status is unset on normal shutdown."""
     id_: str = flow(one_conf)
-    schd: 'Scheduler' = scheduler(id_, paused_start=True)
+    schd: Scheduler = scheduler(id_, paused_start=True)
     # Run
     async with run(schd):
         assert not schd.is_restart
@@ -96,13 +96,13 @@ async def test_is_paused_after_crash(
         db_select: Fixture):
     """Test the paused status is not unset for an interrupted workflow."""
     id_: str = flow(one_conf)
-    schd: 'Scheduler' = scheduler(id_, paused_start=True)
+    schd: Scheduler = scheduler(id_, paused_start=True)
 
     def ctrl_c():
         raise asyncio.CancelledError("Mock keyboard interrupt")
     # Patch this part of the main loop
     _schd_workflow_shutdown = schd.workflow_shutdown
-    setattr(schd, 'workflow_shutdown', ctrl_c)
+    schd.workflow_shutdown = ctrl_c
 
     # Run
     with pytest.raises(asyncio.CancelledError):
@@ -112,7 +112,7 @@ async def test_is_paused_after_crash(
     # Stopped
     assert ('is_paused', '1') in db_select(schd, False, 'workflow_params')
     # Reset patched method
-    setattr(schd, 'workflow_shutdown', _schd_workflow_shutdown)
+    schd.workflow_shutdown = _schd_workflow_shutdown
     # Restart
     schd = scheduler(id_, paused_start=None)
     async with run(schd):
@@ -128,7 +128,7 @@ async def test_shutdown_CylcError_log(one: Scheduler, run: Callable):
     # patch the shutdown to raise an error
     async def mock_shutdown(*a, **k):
         raise CylcError("Error on shutdown")
-    setattr(schd, '_shutdown', mock_shutdown)
+    schd._shutdown = mock_shutdown
 
     # run the workflow
     log: pytest.LogCaptureFixture
@@ -154,7 +154,7 @@ async def test_shutdown_general_exception_log(one: Scheduler, run: Callable):
     # patch the shutdown to raise an error
     async def mock_shutdown(*a, **k):
         raise ValueError("Error on shutdown")
-    setattr(schd, '_shutdown', mock_shutdown)
+    schd._shutdown = mock_shutdown
 
     # run the workflow
     log: pytest.LogCaptureFixture
@@ -449,7 +449,7 @@ async def test_set_stall_interaction(flow, scheduler, start):
             },
         },
     })
-    schd: 'Scheduler' = scheduler(id_, paused_start=False)
+    schd: Scheduler = scheduler(id_, paused_start=False)
     async with start(schd):
         # set 1/a to failed
         await commands.run_cmd(
