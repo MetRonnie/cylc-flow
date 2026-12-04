@@ -17,10 +17,16 @@
 
 """Functionality for streaming Cylc logs over network interfaces."""
 
-from logging import NOTSET, Handler, LogRecord
+from logging import (
+    NOTSET,
+    Handler,
+    LogRecord,
+)
+from math import floor
 from typing import TYPE_CHECKING
 
 from ansimarkup import strip as cstrip
+
 
 if TYPE_CHECKING:
     from cylc.flow.scheduler import Scheduler
@@ -35,5 +41,7 @@ class ProtobufStreamHandler(Handler):
 
     def emit(self, record: LogRecord):
         self.schd.data_store_mgr.delta_log_record(
-            record.levelname, cstrip(self.format(record))
+            record.levelname,
+            message=cstrip(self.format(record)),
+            timestamp=floor(record.created * 1e3),
         )

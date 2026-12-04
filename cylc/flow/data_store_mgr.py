@@ -2499,17 +2499,18 @@ class DataStoreMgr:
                     node_id, MESSAGE_MAP[node_type](id=node_id))
                 node_delta.runtime.CopyFrom(new_runtime)
 
-    def delta_log_record(self, level: str, message: str) -> None:
+    def delta_log_record(
+        self, level: str, message: str, timestamp: int
+    ) -> None:
         """Append a log record to the data store.
 
         Args:
             level:
                 The log level name e.g. INFO or WARNING.
             message:
-                The formatted log message. Note, we are deliberately NOT
-                formatting the timestamp, level, etc into this message, these
-                should be added as discrete fields if they desired in the
-                future.
+                The formatted log message, without level or timestamp.
+            timestamp:
+                The time the record was created, in ms since the Unix epoch.
 
         """
         w_delta = self.updated[WORKFLOW]
@@ -2520,7 +2521,7 @@ class DataStoreMgr:
         if not hasattr(w_delta, 'log_records'):
             w_delta.log_records = []
 
-        w_delta.log_records.append(PbLogRecord(level=level, message=message))
+        w_delta.log_records.append(PbLogRecord(level, message, timestamp))
 
         self.updates_pending = True
 

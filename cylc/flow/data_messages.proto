@@ -1,8 +1,7 @@
 syntax = "proto3";
 
 /* THIS FILE IS PART OF THE CYLC WORKFLOW ENGINE.
- Copyright (C) Earth Sciences New Zealand & British Crown (Met Office)
-# & Contributors.
+ Copyright (C) Earth Sciences New Zealand & British Crown (Met Office) & Contributors.
 
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -115,6 +114,7 @@ message PbWorkflow {
 message PbLogRecord {
   optional string level = 1;
   optional string message = 2;
+  optional uint64 timestamp = 3;
 }
 
 // Selected runtime fields
@@ -143,7 +143,7 @@ message PbRuntime {
 
 // Nodes
 message PbJob {
-    reserved 29;  /* see https://github.com/cylc/cylc-flow/pull/5672 */
+    reserved 29, 32;  /* see https://protobuf.dev/programming-guides/proto3/#deleting */
     optional string stamp = 1;
     optional string id = 2;
     optional int32 submit_num = 3;
@@ -159,9 +159,9 @@ message PbJob {
     optional string job_log_dir = 17;
     optional string name = 30; /* filter item */
     optional string cycle_point = 31; /* filter item */
-    repeated string messages = 32;
     optional PbRuntime runtime = 33;
     optional string estimated_finish_time = 34;
+    repeated PbLogRecord messages = 35;
 }
 
 message PbTask {
